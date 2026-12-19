@@ -1,0 +1,15 @@
+[
+  "tests/test_api.py::test_full_telemetry_alert_ack_and_diagnosis_flow",
+  "tests/test_api.py::test_health_endpoint_is_public_and_hides_secrets",
+  "tests/test_api.py::test_protected_endpoints_require_auth",
+  "tests/test_monitor.py::test_anomaly_detector_flags_warning_and_critical",
+  "tests/test_monitor.py::test_anomaly_detector_healthy_snapshot",
+  "tests/test_monitor.py::test_collector_device_info_contains_hostname",
+  "tests/test_monitor.py::test_collector_returns_only_allowed_fields",
+  "tests/test_monitor.py::test_offline_buffer_persists_and_bounds",
+  "tests/test_privacy.py::test_privacy_guardian_approves_valid_payload",
+  "tests/test_privacy.py::test_privacy_guardian_blocks_sensitive_fields_without_leaking_values",
+  "tests/test_privacy.py::test_privacy_guardian_rejects_missing_required_fields",
+  "tests/test_privacy.py::test_privacy_guardian_rejects_nested_and_boolean_spoofing",
+  "tests/test_privacy.py::test_privacy_guardian_rejects_out_of_range_percentage"
+]

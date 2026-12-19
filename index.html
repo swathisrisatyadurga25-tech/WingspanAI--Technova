@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wingspan AI — Central Health Dashboard</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <!-- Chart.js CDN (automatic Canvas fallback in js/charts.js if offline) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
+  <script src="js/api.js" defer></script>
+  <script src="js/charts.js" defer></script>
+  <script src="js/app.js" defer></script>
+</head>
+<body>
+  <!-- Sign-In Overlay -->
+  <div id="login-overlay" class="login-overlay">
+    <div class="login-card">
+      <div class="login-brand">
+        <span class="eyebrow">VAYUTHON 2026 • TEAM TECHNOVA</span>
+        <h1>WINGSPAN AI</h1>
+        <p>Privacy-First Intelligent Endpoint Health &amp; Predictive Maintenance Dashboard</p>
+        <div class="brand-rule"></div>
+        <div class="principle-box">
+          Monitor the health of the device,<br />not the activity of the person using it.
+        </div>
+        <small>Aditya University • Department of AIML</small>
+      </div>
+      <form id="login-form" class="login-form">
+        <h2>Administrator Sign In</h2>
+        <p class="muted">Authenticate against the FastAPI backend to inspect endpoints, alerts, and AI diagnosis.</p>
+        <label for="login-username">Username</label>
+        <input id="login-username" type="text" value="admin" autocomplete="username" required />
+        <label for="login-password">Password</label>
+        <input id="login-password" type="password" placeholder="Enter backend password" autocomplete="current-password" required />
+        <p id="login-error" class="error-text" hidden></p>
+        <button type="submit" class="btn btn-primary btn-full">Sign In to Dashboard</button>
+        <small class="muted">Credentials are validated by <code>/api/auth/login</code>; API keys stay strictly on the server.</small>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main App Shell -->
+  <div id="app-shell" class="app-shell" hidden>
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div class="logo-text">WINGSPAN AI</div>
+        <div class="logo-sub">TEAM TECHNOVA • 2026</div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-btn active" data-section="overview">Overview</button>
+        <button class="nav-btn" data-section="devices">Device Health</button>
+        <button class="nav-btn" data-section="live">Live Monitoring</button>
+        <button class="nav-btn" data-section="diagnosis">AI Diagnosis</button>
+        <button class="nav-btn" data-section="alerts">Alerts <span id="nav-alert-badge" class="badge-count" hidden>0</span></button>
+        <button class="nav-btn" data-section="history">Device History</button>
+        <button class="nav-btn" data-section="privacy">Privacy Information</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div id="signed-user" class="user-chip">admin</div>
+        <button id="logout-btn" class="btn btn-ghost btn-full">Sign Out</button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div>
+          <h2 id="section-title">Overview</h2>
+          <div class="topbar-sub">Real telemetry from SQLite • Simulated entries are explicitly badged</div>
+        </div>
+        <div class="topbar-actions">
+          <select id="device-select" aria-label="Select device"></select>
+          <span id="ai-pill" class="pill pill-muted">AI: Checking…</span>
+          <button id="refresh-btn" class="btn btn-secondary">Refresh</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- 1. Overview -->
+        <section id="sec-overview" class="page-section active">
+          <div class="kpi-grid">
+            <div class="kpi-card accent-blue">
+              <span class="kpi-label">Registered Devices</span>
+              <strong id="ov-total-devices" class="kpi-value">0</strong>
+              <small id="ov-device-split" class="muted">0 real • 0 simulated</small>
+            </div>
+            <div class="kpi-card accent-teal">
+              <span class="kpi-label">Healthy Endpoints</span>
+              <strong id="ov-healthy" class="kpi-value">0</strong>
+              <small id="ov-warn-crit" class="muted">0 warning • 0 critical</small>
+            </div>
+            <div class="kpi-card accent-orange">
+              <span class="kpi-label">Open Alerts</span>
+              <strong id="ov-open-alerts" class="kpi-value">0</strong>
+              <small id="ov-alert-split" class="muted">0 critical • 0 warning</small>
+            </div>
+            <div class="kpi-card accent-navy">
+              <span class="kpi-label">Stored Metrics</span>
+              <strong id="ov-total-metrics" class="kpi-value">0</strong>
+              <small id="ov-total-reports" class="muted">0 diagnostic reports</small>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <h3>Fleet Health Status</h3>
+              </div>
+              <div class="chart-wrap">
+                <canvas id="chart-fleet-status"></canvas>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-header">
+                <h3>Selected Device — Latest Snapshot</h3>
+                <span id="ov-selected-badge" class="pill pill-muted">—</span>
+              </div>
+              <div id="ov-selected-body" class="snapshot-grid"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. Device Health -->
+        <section id="sec-devices" class="page-section">
+          <div class="card">
+            <div class="card-header">
+              <h3>Endpoint Fleet Inventory</h3>
+              <button id="seed-demo-btn" class="btn btn-secondary">Load Simulated Demo Fleet</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Hostname</th>
+                    <th>Source</th>
+                    <th>OS</th>
+                    <th>Status</th>
+                    <th>CPU %</th>
+                    <th>RAM %</th>
+                    <th>Disk %</th>
+                    <th>Network</th>
+                    <th>Open Alerts</th>
+                    <th>Last Seen</th>
+                  </tr>
+                </thead>
+                <tbody id="devices-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. Live Monitoring -->
+        <section id="sec-live" class="page-section">
+          <div class="banner banner-info">
+            Showing live historical readings persisted in SQLite for the selected endpoint. Auto-refreshes every 5 seconds.
+          </div>
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header"><h3>CPU Usage (%)</h3></div>
+              <div class="chart-wrap"><canvas id="chart-cpu"></canvas></div>
+            </div>
+            <div class="card">
+              <div class="card-header"><h3>RAM Usage (%)</h3></div>
+              <div class="chart-wrap"><canvas id="chart-ram"></canvas></div>
+            </div>
+            <div class="card">
+              <div class="card-header"><h3>Disk Usage (%)</h3></div>
+              <div class="chart-wrap"><canvas id="chart-disk"></canvas></div>
+            </div>
+            <div class="card">
+              <div class="card-header"><h3>Network Throughput (KB/s)</h3></div>
+              <div class="chart-wrap"><canvas id="chart-net"></canvas></div>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="card">
+              <h3>Battery Status</h3>
+              <p id="live-battery" class="sensor-readout">Checking support…</p>
+            </div>
+            <div class="card">
+              <h3>Hardware Temperature</h3>
+              <p id="live-temp" class="sensor-readout">Checking support…</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. AI Diagnosis -->
+        <section id="sec-diagnosis" class="page-section">
+          <div class="banner banner-warn">
+            <strong>Human Verification Required:</strong> AI diagnoses are advisory suggestions based on available monitoring evidence — not guaranteed conclusions or confirmed hardware-failure predictions.
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>AI-Assisted Endpoint Diagnosis</h3>
+                <small id="ai-status-msg" class="muted">Checking backend AI provider status…</small>
+              </div>
+              <button id="run-diagnosis-btn" class="btn btn-primary">Analyze Selected Device</button>
+            </div>
+            <div id="latest-diagnosis" class="diagnosis-panel">
+              <p class="muted">Select a device and click <strong>Analyze Selected Device</strong> to generate a structured diagnostic report.</p>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header"><h3>Diagnostic Report History</h3></div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Time</th><th>Device</th><th>Severity</th><th>Source</th><th>Summary</th></tr>
+                </thead>
+                <tbody id="reports-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. Alerts -->
+        <section id="sec-alerts" class="page-section">
+          <div class="card">
+            <div class="card-header">
+              <h3>Threshold Alerts &amp; Notifications</h3>
+              <select id="alert-filter" aria-label="Filter alerts">
+                <option value="">All Severities</option>
+                <option value="critical">Critical</option>
+                <option value="warning">Warning</option>
+                <option value="info">Info</option>
+              </select>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Timestamp</th>
+                    <th>Device</th>
+                    <th>Severity</th>
+                    <th>Metric</th>
+                    <th>Message</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="alerts-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. Device History -->
+        <section id="sec-history" class="page-section">
+          <div class="card">
+            <div class="card-header">
+              <h3>Stored Telemetry History</h3>
+              <span class="muted">Latest 60 records for selected device</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Timestamp</th>
+                    <th>Source</th>
+                    <th>CPU %</th>
+                    <th>RAM %</th>
+                    <th>Disk %</th>
+                    <th>Network</th>
+                    <th>Uptime</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="history-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7. Privacy Information -->
+        <section id="sec-privacy" class="page-section">
+          <div class="banner banner-ok">
+            <strong>Privacy by Design:</strong> Wingspan AI enforces an explicit telemetry allowlist on both the endpoint agent (Privacy Guardian) and FastAPI backend. Personal files, photos, messages, passwords, keystrokes, screenshots, and browser history are out of scope.
+          </div>
+          <div class="grid-2">
+            <div class="card">
+              <h3>Approved Telemetry Categories</h3>
+              <div id="privacy-approved-list"></div>
+            </div>
+            <div class="card">
+              <h3>Explicitly Excluded (Never Collected)</h3>
+              <ul id="privacy-prohibited-list" class="prohibited-list"></ul>
+              <p id="privacy-note" class="muted note-box"></p>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header"><h3>Security &amp; Privacy Audit Logs</h3></div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Timestamp</th><th>Event</th><th>Actor</th><th>Severity</th><th>Details</th></tr>
+                </thead>
+                <tbody id="audit-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+</body>
+</html>
